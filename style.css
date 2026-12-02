@@ -529,7 +529,7 @@ button:enabled:active { filter: brightness(.93); }
 
 .quiz-nav-btn.correct { background: var(--success-soft); color: var(--success); border-color: var(--success); }
 .quiz-nav-btn.incorrect { background: var(--error-soft); color: var(--error); border-color: var(--error); }
-.quiz-nav-btn.correct::after, .quiz-nav-btn.incorrect::after, .quiz-nav-btn.partial::after {
+.quiz-nav-btn.correct::after, .quiz-nav-btn.incorrect::after, .quiz-nav-btn.partial::after, .quiz-nav-btn.draft::after {
     position: absolute;
     right: 2px;
     top: 2px;
@@ -548,6 +548,8 @@ button:enabled:active { filter: brightness(.93); }
 .legend-partial::after { content: '◐'; }
 .legend-incorrect { border-color: var(--error); color: var(--error); }
 .legend-incorrect::after { content: '×'; }
+.quiz-nav-btn.draft, .legend-draft { border-color: var(--accent); color: var(--accent); }
+.quiz-nav-btn.draft::after, .legend-draft::after { content: '•'; }
 .legend-current { outline: 1px solid var(--accent); outline-offset: 1px; }
 .quiz-nav-finish { width: 100%; }
 .quiz-nav-stopwatch { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .5rem; padding-top: .75rem; border-top: 1px solid var(--rule); }

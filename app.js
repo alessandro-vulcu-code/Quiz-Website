@@ -3,7 +3,7 @@ let currentCourse = null;
 let currentDeck = null;
 let currentQuestionIndex = 0;
 let userAnswers = []; // Risposte confermate e relativo punteggio.
-let structuredDrafts = [];
+let answerDrafts = [];
 let dragOptionOrders = [];
 let shuffledQuestions = [];
 let appData = null; // Will hold all quiz data (hard-coded + imported)
@@ -118,7 +118,7 @@ function restoreRoute(route) {
         shuffledQuestions = attempt.questions;
         currentQuestionIndex = attempt.questionIndex;
         userAnswers = attempt.answers;
-        structuredDrafts = attempt.structuredDrafts;
+        answerDrafts = attempt.answerDrafts;
         dragOptionOrders = attempt.dragOptionOrders;
         quizCompleted = attempt.completed;
         stopwatchElapsed = attempt.elapsed;
@@ -418,7 +418,7 @@ function startQuizAttempt(deck) {
         questions,
         questionIndex: 0,
         answers: Array(questions.length).fill(null),
-        structuredDrafts: [],
+        answerDrafts: [],
         dragOptionOrders: questions.map(question => {
             if (question.type !== 'ordering' && question.type !== 'drag-drop') return null;
             const order = shuffleQuestions(question.options.map((_, index) => index));
@@ -697,7 +697,7 @@ function renderQuizNavGrid() {
 function updateQuizNavGrid() {
     const buttons = document.querySelectorAll('.quiz-nav-btn');
     buttons.forEach((btn, index) => {
-        btn.classList.remove('current', 'correct', 'partial', 'incorrect');
+        btn.classList.remove('current', 'correct', 'partial', 'incorrect', 'draft');
 
         const answer = userAnswers[index];
         if (answer !== null) btn.classList.add(answerGrade(answer));
@@ -709,7 +709,9 @@ function updateQuizNavGrid() {
             btn.removeAttribute('aria-current');
         }
 
-        const status = answer === null ? 'Da fare' : quizGradeLabels[answerGrade(answer)];
+        const hasDraft = answer === null && hasCompleteDraft(index);
+        btn.classList.toggle('draft', hasDraft);
+        const status = answer ? quizGradeLabels[answerGrade(answer)] : hasDraft ? 'Risposta salvata' : 'Da fare';
         btn.setAttribute('aria-label', `Domanda ${index + 1}, ${status}`);
     });
 }
@@ -759,6 +761,19 @@ function updateScoreDisplay() {
     elements.scoreDisplay.textContent = `Punteggio: ${quizScoreFormatter.format(totalQuizScore())}/${answeredCount}`;
 }
 
+function hasCompleteDraft(index) {
+    const draft = answerDrafts[index];
+    if (draft === undefined) return false;
+    const question = shuffledQuestions[index];
+    return !QuestionTypes.hasStructuredAnswer(question) || QuestionTypes.isComplete(question, draft);
+}
+
+function updateDraftControls() {
+    elements.confirmButton.disabled = !hasCompleteDraft(currentQuestionIndex);
+    updateNavigationButtons();
+    updateQuizNavGrid();
+}
+
 function loadQuestion() {
     const question = shuffledQuestions[currentQuestionIndex];
     const totalQuestions = shuffledQuestions.length;
@@ -772,18 +787,12 @@ function loadQuestion() {
     window.MathJax?.typesetClear?.([elements.questionText, elements.answersContainer]);
     elements.questionText.innerHTML = convertMarkdownToHtml(question.question, structured);
     elements.answersContainer.replaceChildren();
-    elements.confirmButton.disabled = true;
-
     if (structured) {
         if (savedAnswer) {
             QuestionTypes.renderReview(elements.answersContainer, question, savedAnswer.values);
         } else {
-            const values = structuredDrafts[currentQuestionIndex] ??= QuestionTypes.createDraft(question);
-            const updateConfirm = () => {
-                elements.confirmButton.disabled = !QuestionTypes.isComplete(question, values);
-            };
-            QuestionTypes.renderInput(elements.answersContainer, question, values, dragOptionOrders[currentQuestionIndex], updateConfirm);
-            updateConfirm();
+            const values = answerDrafts[currentQuestionIndex] ??= QuestionTypes.createDraft(question);
+            QuestionTypes.renderInput(elements.answersContainer, question, values, dragOptionOrders[currentQuestionIndex], updateDraftControls);
         }
     } else {
         renderSingleChoice(question, savedAnswer);
@@ -793,8 +802,7 @@ function loadQuestion() {
     else elements.feedback.style.display = 'none';
     elements.confirmButton.style.display = savedAnswer ? 'none' : 'inline-block';
 
-    updateNavigationButtons();
-    updateQuizNavGrid();
+    updateDraftControls();
     window.MathJax?.typesetPromise?.([elements.questionText, elements.answersContainer]);
 }
 
@@ -808,13 +816,13 @@ function renderSingleChoice(question, savedAnswer) {
             <span class="answer-content">${convertMarkdownToHtml(text)}</span>
         `;
         answer.dataset.index = index;
-        const selected = savedAnswer?.selectedIndex === index;
+        const selected = (savedAnswer?.selectedIndex ?? answerDrafts[currentQuestionIndex]) === index;
+        answer.classList.toggle('selected', selected);
         answer.setAttribute('aria-pressed', String(selected));
 
         if (savedAnswer) {
             answer.setAttribute('aria-disabled', 'true');
             answer.classList.add('disabled');
-            answer.classList.toggle('selected', selected);
             if (index === question.correctIndex) answer.classList.add('correct');
             else if (selected) answer.classList.add('incorrect');
         } else {
@@ -829,6 +837,8 @@ function selectAnswer(index) {
     // Don't allow selection if already answered
     if (userAnswers[currentQuestionIndex] !== null) return;
 
+    answerDrafts[currentQuestionIndex] = index;
+
     // Remove previous selection
     const allAnswers = elements.answersContainer.querySelectorAll('.answer-option');
     allAnswers.forEach((answer, answerIndex) => {
@@ -836,29 +846,26 @@ function selectAnswer(index) {
         answer.classList.toggle('selected', selected);
         answer.setAttribute('aria-pressed', String(selected));
     });
-    elements.confirmButton.disabled = false;
+    updateDraftControls();
+}
+
+function gradeDraft(index) {
+    const question = shuffledQuestions[index];
+    const draft = answerDrafts[index];
+    if (QuestionTypes.hasStructuredAnswer(question)) {
+        const values = [...draft];
+        return { values, score: QuestionTypes.score(question, values) };
+    }
+    return { selectedIndex: draft, score: Number(draft === question.correctIndex) };
 }
 
 function handleConfirm() {
-    if (userAnswers[currentQuestionIndex] !== null || elements.confirmButton.disabled) return;
-
-    const question = shuffledQuestions[currentQuestionIndex];
-    if (QuestionTypes.hasStructuredAnswer(question)) {
-        const values = [...structuredDrafts[currentQuestionIndex]];
-        userAnswers[currentQuestionIndex] = { values, score: QuestionTypes.score(question, values) };
-    } else {
-        const selectedAnswer = elements.answersContainer.querySelector('.answer-option.selected');
-        if (!selectedAnswer) return;
-        const selectedIndex = Number(selectedAnswer.dataset.index);
-        userAnswers[currentQuestionIndex] = {
-            selectedIndex,
-            score: Number(selectedIndex === question.correctIndex)
-        };
-    }
+    if (userAnswers[currentQuestionIndex] !== null || !hasCompleteDraft(currentQuestionIndex)) return;
+    userAnswers[currentQuestionIndex] = gradeDraft(currentQuestionIndex);
 
     loadQuestion();
     const nextAction = [elements.nextQuestionButton, elements.finishButton, elements.prevButton]
-        .find(button => button.style.display !== 'none');
+        .find(button => !button.disabled && button.style.display !== 'none');
     nextAction?.focus();
 }
 
@@ -886,7 +893,7 @@ function updateNavigationButtons() {
     const totalQuestions = shuffledQuestions.length;
     const isFirstQuestion = currentQuestionIndex === 0;
     const isLastQuestion = currentQuestionIndex === totalQuestions - 1;
-    const allAnswered = userAnswers.every(a => a !== null);
+    const allAnswered = userAnswers.every((answer, index) => answer !== null || hasCompleteDraft(index));
 
     // Previous button
     elements.prevButton.style.display = isFirstQuestion ? 'none' : 'inline-block';
@@ -895,11 +902,12 @@ function updateNavigationButtons() {
     elements.nextQuestionButton.style.display = isLastQuestion ? 'none' : 'inline-block';
 
     // Finish button (in quiz actions)
-    elements.finishButton.style.display = (isLastQuestion && allAnswered) ? 'inline-block' : 'none';
+    elements.finishButton.style.display = isLastQuestion && !quizCompleted ? 'inline-block' : 'none';
+    elements.finishButton.disabled = !allAnswered;
 
     // Sidebar finish button
     const navFinish = document.getElementById('navFinishButton');
-    navFinish.disabled = !allAnswered;
+    navFinish.disabled = !allAnswered || quizCompleted;
 }
 
 function goToPreviousQuestion() {
@@ -919,11 +927,11 @@ function goToNextQuestion() {
 }
 
 function finishQuiz() {
-    if (userAnswers.some(answer => answer === null)) {
-        alert('Per favore, rispondi a tutte le domande prima di terminare il quiz!');
-        return;
-    }
+    if (quizCompleted || userAnswers.some((answer, index) => answer === null && !hasCompleteDraft(index))) return;
 
+    userAnswers.forEach((answer, index) => {
+        if (answer === null) userAnswers[index] = gradeDraft(index);
+    });
     quizCompleted = true;
     navigateTo({ ...activeRoute, view: 'results' });
 }
