@@ -27,6 +27,7 @@ CREATE TABLE questions (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     deck_id UUID REFERENCES decks(id) ON DELETE CASCADE, -- Se elimini il deck, elimini le domande
     question_text TEXT NOT NULL,
+    question_data JSONB, -- Formato e opzioni delle domande strutturate
     created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
 

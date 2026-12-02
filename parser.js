@@ -150,7 +150,12 @@ const FileParser = {
         for (let i = 0; i < data.length; i++) {
             const item = data[i];
 
-            if (!item.question || !Array.isArray(item.answers) || item.answers.length < 2) {
+            if (item && QuestionTypes.hasStructuredAnswer(item)) {
+                questions.push(item);
+                continue;
+            }
+
+            if (!item?.question || !Array.isArray(item.answers) || item.answers.length < 2) {
                 console.warn(`Elemento ${i + 1} nel JSON non valido, saltato`);
                 continue;
             }
@@ -158,7 +163,7 @@ const FileParser = {
             // Extract answer texts
             const answerTexts = item.answers.map(a => {
                 if (typeof a === 'string') return a;
-                if (typeof a === 'object' && a.text) return a.text;
+                if (a && typeof a === 'object' && a.text) return a.text;
                 return '';
             });
 
@@ -170,18 +175,13 @@ const FileParser = {
                 correctIndex = item.correctIndex;
             } else {
                 // Try to find the correct answer from the 'correct' flag
-                const idx = item.answers.findIndex(a => a.correct === true);
+                const idx = item.answers.findIndex(a => a?.correct === true);
                 if (idx !== -1) correctIndex = idx;
-            }
-
-            // Pad to 4 answers if needed
-            while (answerTexts.length < 4) {
-                answerTexts.push('');
             }
 
             const question = {
                 question: item.question,
-                answers: answerTexts.slice(0, 4),
+                answers: answerTexts,
                 correctIndex: correctIndex
             };
 
@@ -223,19 +223,25 @@ const FileParser = {
         for (let i = 0; i < questions.length; i++) {
             const q = questions[i];
 
-            if (!q.question || typeof q.question !== 'string') {
+            if (typeof q?.question !== 'string' || !q.question.trim()) {
                 return { valid: false, error: `Domanda ${i + 1}: testo domanda mancante o invalido` };
             }
 
-            if (!Array.isArray(q.answers) || q.answers.length !== 4) {
-                return { valid: false, error: `Domanda ${i + 1}: devono esserci esattamente 4 risposte` };
+            if (QuestionTypes.hasStructuredAnswer(q)) {
+                const error = QuestionTypes.validate(q);
+                if (error) return { valid: false, error: `Domanda ${i + 1}: ${error}` };
+                continue;
+            }
+
+            if (!Array.isArray(q.answers) || q.answers.length < 2) {
+                return { valid: false, error: `Domanda ${i + 1}: devono esserci almeno 2 risposte` };
             }
 
             if (q.answers.some(a => !a || typeof a !== 'string')) {
                 return { valid: false, error: `Domanda ${i + 1}: tutte le risposte devono essere presenti` };
             }
 
-            if (typeof q.correctIndex !== 'number' || q.correctIndex < 0 || q.correctIndex > 3) {
+            if (!Number.isInteger(q.correctIndex) || q.correctIndex < 0 || q.correctIndex >= q.answers.length) {
                 return { valid: false, error: `Domanda ${i + 1}: indice risposta corretta invalido` };
             }
         }

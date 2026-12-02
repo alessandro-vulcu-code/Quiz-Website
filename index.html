@@ -103,6 +103,7 @@
                         <div class="quiz-nav-legend">
                             <div class="legend-item"><span class="legend-dot legend-correct"></span> Corretta</div>
                             <div class="legend-item"><span class="legend-dot legend-incorrect"></span> Sbagliata</div>
+                            <div class="legend-item"><span class="legend-dot legend-partial"></span> Parziale</div>
                             <div class="legend-item"><span class="legend-dot legend-current"></span> Attuale</div>
                             <div class="legend-item"><span class="legend-dot legend-unanswered"></span> Da fare</div>
                         </div>
@@ -168,7 +169,7 @@
                             <small class="form-help" id="quizFileHelp">
                                 Puoi selezionare più file e modificare il nome di ogni deck prima di confermare.<br>
                                 Formato .txt: Domanda;Risposta1;Risposta2;Risposta3;Risposta4;;ID<br>
-                                Formato .json: array di oggetti con question, answers e correct_index<br>
+                                Formato .json: domande a scelta singola, multipla, con tendine, abbinamento o ordinamento.<br>
                                 La prima risposta è quella corretta (nei .txt).
                             </small>
                         </div>
@@ -220,7 +221,7 @@
 
                             <div class="form-group">
                                 <fieldset class="answer-fields">
-                                    <legend>Risposte *</legend>
+                                    <legend>Risposte a scelta singola *</legend>
                                     <div class="answers-input">
                                         <div class="answer-item">
                                             <input type="text" id="answer0" aria-label="Risposta 1" placeholder="Risposta 1" required>
@@ -265,7 +266,7 @@
                                     Puoi aggiungere le domande di più file al deck selezionato.<br>
                                     Formato .txt: Domanda;Risposta1;Risposta2;Risposta3;Risposta4;;ID<br>
                                     Formato .csv: domanda,risposta1,risposta2,risposta3,risposta4,correctIndex<br>
-                                    Formato .json: array di oggetti con question, answers e correct_index
+                                    Formato .json: domande a scelta singola, multipla, con tendine, abbinamento o ordinamento.
                                 </small>
                             </div>
 
@@ -434,6 +435,7 @@ git push</pre>
 
     <!-- Application Scripts -->
     <!-- <script src="data.js"></script> -->
+    <script src="question-types.js"></script>
     <script src="supabase-client.js"></script>
     <script src="parser.js"></script>
     <script src="storage.js"></script>

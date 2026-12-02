@@ -1,0 +1,378 @@
+[
+    {
+        "question": "Drag the correct category next to each activity.",
+        "type": "drag-drop",
+        "options": [
+            "Cybersecurity",
+            "Digital Forensics"
+        ],
+        "slots": [
+            {
+                "label": "Preventing unauthorized access to a network",
+                "correctIndex": 0
+            },
+            {
+                "label": "Collecting evidence to prove what has happened",
+                "correctIndex": 1
+            },
+            {
+                "label": "Reconstructing a specific incident",
+                "correctIndex": 1
+            },
+            {
+                "label": "Avoiding misuse of a computing facility",
+                "correctIndex": 0
+            },
+            {
+                "label": "Monitoring the working state of a computing facility",
+                "correctIndex": 0
+            },
+            {
+                "label": "Performing offline analysis of digital evidence",
+                "correctIndex": 1
+            },
+            {
+                "label": "Taking care of the acquisition, storage, and validation of digital evidence",
+                "correctIndex": 1
+            }
+        ],
+        "reuseOptions": true
+    },
+    {
+        "question": "In the workflow presented in the course, reorder the acquisition and collection operations from most to least critical, starting with those where data loss is most likely.",
+        "type": "ordering",
+        "options": [
+            "Collection of switched-on devices",
+            "Acquisition of a switched-on device",
+            "Acquisition of a switched-off device",
+            "Collection of switched-off devices"
+        ],
+        "correctOrder": [
+            0,
+            1,
+            3,
+            2
+        ]
+    },
+    {
+        "question": "In the collection procedure presented in the course, place the following operations in chronological order.",
+        "type": "ordering",
+        "options": [
+            "Check if the data are stable",
+            "Check if there are volatile data",
+            "Perform live acquisition",
+            "Standard switch-off",
+            "Unplug and collect cables"
+        ],
+        "correctOrder": [
+            1,
+            2,
+            0,
+            3,
+            4
+        ]
+    },
+    {
+        "question": "Given a cryptographic hash function \\(h\\) that maps files to \\(n\\)-bit digests, match each property to its definition.",
+        "type": "dropdown",
+        "options": [
+            "Given a file f₁ and its digest d₁ = h(f₁), it is computationally infeasible to find a different file f₂ with h(f₂) = d₁.",
+            "Given a digest d, it is computationally infeasible to find a file f such that h(f) = d.",
+            "It is computationally infeasible to find two distinct files f₁ and f₂ such that h(f₁) = h(f₂)."
+        ],
+        "slots": [
+            {
+                "label": "Second-preimage resistance",
+                "correctIndex": 0
+            },
+            {
+                "label": "Preimage resistance",
+                "correctIndex": 1
+            },
+            {
+                "label": "Collision resistance",
+                "correctIndex": 2
+            }
+        ]
+    },
+    {
+        "question": "Associate the correct digest length with each hashing algorithm.",
+        "type": "dropdown",
+        "options": [
+            "128 bits",
+            "160 bits",
+            "256 bits"
+        ],
+        "slots": [
+            {
+                "label": "MD5",
+                "correctIndex": 0
+            },
+            {
+                "label": "SHA-256",
+                "correctIndex": 2
+            },
+            {
+                "label": "SHA-1",
+                "correctIndex": 1
+            }
+        ]
+    },
+    {
+        "question": "In the acquisition and handling of digital evidence (DE), match each explanation to the most suitable property of the tools and procedures used.",
+        "type": "dropdown",
+        "options": [
+            "Adequateness",
+            "Reliability",
+            "Verifiability",
+            "Reproducibility",
+            "Pertinence"
+        ],
+        "slots": [
+            {
+                "label": "The Digital Evidence First Responder must select the best acquisition tools and strategies.",
+                "correctIndex": 0
+            },
+            {
+                "label": "The authenticity of the digital evidence must be ensured and demonstrated.",
+                "correctIndex": 1
+            },
+            {
+                "label": "The DEFR and DES can justify their choices.",
+                "correctIndex": 2
+            },
+            {
+                "label": "The sequence of operations can be reconstructed and repeated.",
+                "correctIndex": 3
+            },
+            {
+                "label": "The digital evidence must be relevant to the incident, as shown in the documentation.",
+                "correctIndex": 4
+            }
+        ]
+    },
+    {
+        "question": "Which of the following fields can be included within digital forensics?",
+        "type": "multiple",
+        "options": [
+            "Cloud forensics",
+            "Disk forensics",
+            "Multimedia forensics",
+            "Forensic genomics",
+            "Mobile forensics"
+        ],
+        "correctIndices": [
+            0,
+            1,
+            2,
+            4
+        ]
+    },
+    {
+        "question": "Which standard provides guidelines for the identification, collection, acquisition, and preservation of digital evidence?",
+        "type": "single",
+        "answers": [
+            "ISO/IEC 17025:2005",
+            "ISO/IEC 27041",
+            "ISO/IEC 27037:2012"
+        ],
+        "correctIndex": 2
+    },
+    {
+        "question": "Which role normally acts first at the scene and is responsible for checking the incident area, profiling those who enter and keeping them away from devices, avoiding changes to the state of devices, and documenting the scene, components, and cables?",
+        "type": "single",
+        "answers": [
+            "Incident Response Analyst",
+            "Forensic Laboratory Operator",
+            "Digital Evidence Specialist",
+            "Digital Evidence First Responder"
+        ],
+        "correctIndex": 3
+    },
+    {
+        "question": "Which of the following activities are named in ISO/IEC 27037:2012 as part of handling potential digital evidence?",
+        "type": "multiple",
+        "options": [
+            "Identification",
+            "Documentation",
+            "Acquisition",
+            "Preservation",
+            "Incrimination",
+            "Collection"
+        ],
+        "correctIndices": [
+            0,
+            2,
+            3,
+            5
+        ]
+    },
+    {
+        "question": "Which statements about the Digital Evidence First Responder (DEFR) and the Digital Evidence Specialist (DES) are true?",
+        "type": "multiple",
+        "options": [
+            "A DES can never acquire digital evidence.",
+            "Handling a wide range of specialized technical issues is a defining requirement for a DEFR.",
+            "A DES can perform the tasks of a DEFR.",
+            "A DEFR acts first at the incident scene."
+        ],
+        "correctIndices": [
+            2,
+            3
+        ]
+    },
+    {
+        "question": "What does encryption do to data?",
+        "type": "single",
+        "answers": [
+            "Scrambles data to prevent unauthorized access",
+            "Makes data permanently inaccessible",
+            "Stores data in plain text",
+            "Automatically deletes data after use"
+        ],
+        "correctIndex": 0
+    },
+    {
+        "question": "What does the term 'chain of custody' refer to in digital forensics?",
+        "type": "single",
+        "answers": [
+            "The physical location of the evidence storage.",
+            "The legal rights of the accused in a trial.",
+            "The process of analyzing digital evidence.",
+            "Practices to ensure traceability and integrity of evidence."
+        ],
+        "correctIndex": 3
+    },
+    {
+        "question": "What is a characteristic of live acquisition?",
+        "type": "single",
+        "answers": [
+            "It can only be done in a lab setting",
+            "It is always safer than static acquisition",
+            "It is performed on a switched-on device",
+            "It requires no special tools"
+        ],
+        "correctIndex": 2
+    },
+    {
+        "question": "What is a key characteristic of non-volatile memory?",
+        "type": "single",
+        "answers": [
+            "It is used for temporary storage",
+            "Data is retained even when power is off",
+            "Data is lost when power is off",
+            "It cannot be accessed without a password"
+        ],
+        "correctIndex": 1
+    },
+    {
+        "question": "What is a key responsibility of a Digital Evidence First Responder (DEFR)?",
+        "type": "single",
+        "answers": [
+            "To secure the scene and collect devices that may contain digital evidence.",
+            "To analyze the digital evidence immediately.",
+            "To write the final report for the investigation.",
+            "To arrest suspects at the scene."
+        ],
+        "correctIndex": 0
+    },
+    {
+        "question": "What is a key risk when acquiring switched-on devices?",
+        "type": "single",
+        "answers": [
+            "Loss of volatile data",
+            "Increased time for acquisition",
+            "Inability to document details",
+            "Complete data loss"
+        ],
+        "correctIndex": 0
+    },
+    {
+        "question": "What is the first step in the processing chain for digital evidence?",
+        "type": "single",
+        "answers": [
+            "Acquisition",
+            "Identification (inspection)",
+            "Seizure (virtual)",
+            "Preservation (conservation and sealing)"
+        ],
+        "correctIndex": 1
+    },
+    {
+        "question": "What is the main concern when handling digital evidence?",
+        "type": "single",
+        "answers": [
+            "Maintaining the integrity of the evidence.",
+            "Ensuring the evidence is presented in court.",
+            "Minimizing the cost of the investigation.",
+            "Maximizing the speed of the investigation."
+        ],
+        "correctIndex": 0
+    },
+    {
+        "question": "What is the primary purpose of ISO/IEC 27037:2012?",
+        "type": "single",
+        "answers": [
+            "To provide guidelines for the identification, collection, acquisition, and preservation of digital evidence.",
+            "To define the roles of police officers in investigations.",
+            "To create a database of digital evidence.",
+            "To establish legal penalties for digital crimes."
+        ],
+        "correctIndex": 0
+    },
+    {
+        "question": "What is the purpose of creating a hash value during data acquisition?",
+        "type": "single",
+        "answers": [
+            "To encrypt the data",
+            "To speed up the acquisition process",
+            "For integrity verification",
+            "To compress the data"
+        ],
+        "correctIndex": 2
+    },
+    {
+        "question": "Given Dempster–Shafer theory and the statement \"Although not completely plausible, there is a strong belief that the hypothesis is true,\" select the pair [belief, plausibility] that best fits it.",
+        "type": "single",
+        "answers": [
+            "[0.3, 0.7]",
+            "[0.8, 0.95]",
+            "[0, 1]",
+            "[1, 1]"
+        ],
+        "correctIndex": 1
+    },
+    {
+        "question": "Which method, on its own, is NOT a reliable way to obtain a forensic copy of data from a disk?",
+        "type": "single",
+        "answers": [
+            "Logical copy",
+            "Bitwise copy",
+            "Disk cloning",
+            "Drag & Drop"
+        ],
+        "correctIndex": 3
+    },
+    {
+        "question": "Which statement correctly describes the Digital Evidence First Responder (DEFR) and Digital Evidence Specialist (DES) roles in digital evidence acquisition?",
+        "type": "single",
+        "answers": [
+            "A DES can perform the tasks of a DEFR.",
+            "The DES role automatically authorizes a person to act at a crime scene.",
+            "A DEFR has a wider range of specialized technical skills than a DES.",
+            "The two roles always coincide."
+        ],
+        "correctIndex": 0
+    },
+    {
+        "question": "Among the specialists involved in the acquisition of digital evidence, which statement best describes the Incident Response Specialist (IRS) as presented in the course?",
+        "type": "single",
+        "answers": [
+            "He or she can be someone not in charge of the investigation.",
+            "He or she documents the scene and all the components.",
+            "He or she analyzes the evidence in the forensic lab.",
+            "He or she has the skills to deal with a wide range of forensic and scientific issues."
+        ],
+        "correctIndex": 0
+    }
+]

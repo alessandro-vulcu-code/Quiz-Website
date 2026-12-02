@@ -2,7 +2,9 @@
 let currentCourse = null;
 let currentDeck = null;
 let currentQuestionIndex = 0;
-let userAnswers = []; // Array to store user's answer for each question {questionIndex, selectedIndex, isCorrect}
+let userAnswers = []; // Risposte confermate e relativo punteggio.
+let structuredDrafts = [];
+let dragOptionOrders = [];
 let shuffledQuestions = [];
 let appData = null; // Will hold all quiz data (hard-coded + imported)
 let quizCompleted = false; // Track if quiz is finished
@@ -116,6 +118,8 @@ function restoreRoute(route) {
         shuffledQuestions = attempt.questions;
         currentQuestionIndex = attempt.questionIndex;
         userAnswers = attempt.answers;
+        structuredDrafts = attempt.structuredDrafts;
+        dragOptionOrders = attempt.dragOptionOrders;
         quizCompleted = attempt.completed;
         stopwatchElapsed = attempt.elapsed;
         elements.quizDeckName.textContent = currentDeck.name;
@@ -414,6 +418,15 @@ function startQuizAttempt(deck) {
         questions,
         questionIndex: 0,
         answers: Array(questions.length).fill(null),
+        structuredDrafts: [],
+        dragOptionOrders: questions.map(question => {
+            if (question.type !== 'ordering' && question.type !== 'drag-drop') return null;
+            const order = shuffleQuestions(question.options.map((_, index) => index));
+            if (question.type === 'ordering' && order.every((option, index) => option === question.correctOrder[index])) {
+                order.push(order.shift());
+            }
+            return order;
+        }),
         elapsed: 0,
         completed: false
     });
@@ -684,12 +697,10 @@ function renderQuizNavGrid() {
 function updateQuizNavGrid() {
     const buttons = document.querySelectorAll('.quiz-nav-btn');
     buttons.forEach((btn, index) => {
-        btn.classList.remove('current', 'correct', 'incorrect');
+        btn.classList.remove('current', 'correct', 'partial', 'incorrect');
 
         const answer = userAnswers[index];
-        if (answer !== null) {
-            btn.classList.add(answer.isCorrect ? 'correct' : 'incorrect');
-        }
+        if (answer !== null) btn.classList.add(answerGrade(answer));
         const isCurrent = index === currentQuestionIndex;
         btn.classList.toggle('current', isCurrent);
         if (isCurrent) {
@@ -698,7 +709,7 @@ function updateQuizNavGrid() {
             btn.removeAttribute('aria-current');
         }
 
-        const status = answer === null ? 'Da fare' : answer.isCorrect ? 'Corretta' : 'Sbagliata';
+        const status = answer === null ? 'Da fare' : quizGradeLabels[answerGrade(answer)];
         btn.setAttribute('aria-label', `Domanda ${index + 1}, ${status}`);
     });
 }
@@ -719,115 +730,99 @@ function restartQuiz() {
 }
 
 // Convert markdown-style bold (**text**) to HTML
-function convertMarkdownToHtml(text) {
+function convertMarkdownToHtml(text, escapeHtml = false) {
     if (!text) return text;
+    if (escapeHtml) text = text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
     // Convert **bold** to <strong>bold</strong>
     return text.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
 }
 
+const quizGradeLabels = {
+    correct: 'Corretta',
+    partial: 'Parziale',
+    incorrect: 'Sbagliata'
+};
+
+function answerGrade(answer) {
+    if (answer.score === 1) return 'correct';
+    return answer.score > 0 ? 'partial' : 'incorrect';
+}
+
+const quizScoreFormatter = new Intl.NumberFormat('it-IT', { maximumFractionDigits: 2 });
+
+function totalQuizScore() {
+    return userAnswers.reduce((total, answer) => total + (answer?.score ?? 0), 0);
+}
+
 function updateScoreDisplay() {
-    const answeredCount = userAnswers.filter(a => a !== null).length;
-    const correctCount = userAnswers.filter(a => a && a.isCorrect).length;
-    elements.scoreDisplay.textContent = `Punteggio: ${correctCount}/${answeredCount}`;
+    const answeredCount = userAnswers.filter(answer => answer !== null).length;
+    elements.scoreDisplay.textContent = `Punteggio: ${quizScoreFormatter.format(totalQuizScore())}/${answeredCount}`;
 }
 
 function loadQuestion() {
     const question = shuffledQuestions[currentQuestionIndex];
     const totalQuestions = shuffledQuestions.length;
+    const savedAnswer = userAnswers[currentQuestionIndex];
+    const structured = QuestionTypes.hasStructuredAnswer(question);
 
-    // Update progress
     elements.progressText.textContent = `Domanda ${currentQuestionIndex + 1} di ${totalQuestions}`;
-    const progressPercent = ((currentQuestionIndex + 1) / totalQuestions) * 100;
-    elements.progressFill.style.width = `${progressPercent}%`;
-
+    elements.progressFill.style.width = `${((currentQuestionIndex + 1) / totalQuestions) * 100}%`;
     updateScoreDisplay();
 
-    // Display question with markdown conversion
-    elements.questionText.innerHTML = convertMarkdownToHtml(question.question);
+    window.MathJax?.typesetClear?.([elements.questionText, elements.answersContainer]);
+    elements.questionText.innerHTML = convertMarkdownToHtml(question.question, structured);
+    elements.answersContainer.replaceChildren();
+    elements.confirmButton.disabled = true;
 
-    // Keep answers in original order
-    const shuffledAnswers = question.answers.map((text, idx) => ({
-        text: text,
-        isCorrect: idx === question.correctIndex
-    }));
-
-    // Render answers
-    elements.answersContainer.innerHTML = '';
-    shuffledAnswers.forEach((answer, index) => {
-        const answerDiv = document.createElement('button');
-        answerDiv.type = 'button';
-        answerDiv.className = 'answer-option';
-        answerDiv.innerHTML = `
-            <span class="answer-letter" aria-hidden="true">${String.fromCharCode(65 + index)}</span>
-            <span class="answer-content">${convertMarkdownToHtml(answer.text)}</span>
-        `;
-        answerDiv.dataset.index = index;
-        answerDiv.dataset.isCorrect = answer.isCorrect;
-
-        // Check if this question was already answered
-        const savedAnswer = userAnswers[currentQuestionIndex];
-        answerDiv.setAttribute('aria-pressed', String(savedAnswer?.selectedIndex === index));
+    if (structured) {
         if (savedAnswer) {
-            // Disable all answers
-            answerDiv.setAttribute('aria-disabled', 'true');
-            answerDiv.classList.add('disabled');
-
-            // Show which was selected and which is correct
-            if (savedAnswer.selectedIndex === index) {
-                answerDiv.classList.add('selected');
-                if (answer.isCorrect) {
-                    answerDiv.classList.add('correct');
-                } else {
-                    answerDiv.classList.add('incorrect');
-                }
-            } else if (answer.isCorrect) {
-                answerDiv.classList.add('correct');
-            }
+            QuestionTypes.renderReview(elements.answersContainer, question, savedAnswer.values);
         } else {
-            // Allow selection for unanswered questions
-            answerDiv.addEventListener('click', () => selectAnswer(index));
+            const values = structuredDrafts[currentQuestionIndex] ??= QuestionTypes.createDraft(question);
+            const updateConfirm = () => {
+                elements.confirmButton.disabled = !QuestionTypes.isComplete(question, values);
+            };
+            QuestionTypes.renderInput(elements.answersContainer, question, values, dragOptionOrders[currentQuestionIndex], updateConfirm);
+            updateConfirm();
         }
-
-        elements.answersContainer.appendChild(answerDiv);
-    });
-
-    // Show/hide feedback if question was already answered
-    const savedAnswer = userAnswers[currentQuestionIndex];
-    if (savedAnswer) {
-        showFeedback(savedAnswer.isCorrect);
-        elements.confirmButton.style.display = 'none';
     } else {
-        elements.feedback.style.display = 'none';
-        elements.confirmButton.style.display = 'inline-block';
-        elements.confirmButton.disabled = true;
+        renderSingleChoice(question, savedAnswer);
     }
 
-    // Update navigation buttons
+    if (savedAnswer) showFeedback(savedAnswer);
+    else elements.feedback.style.display = 'none';
+    elements.confirmButton.style.display = savedAnswer ? 'none' : 'inline-block';
+
     updateNavigationButtons();
-
-    // Update quiz navigation grid
     updateQuizNavGrid();
-
-    // Trigger MathJax rendering
-    if (window.MathJax) {
-        MathJax.typesetPromise([elements.questionText, elements.answersContainer]);
-    }
+    window.MathJax?.typesetPromise?.([elements.questionText, elements.answersContainer]);
 }
 
-function shuffleAnswers(answers, correctIndex) {
-    // Create answer objects with correctness flag
-    const answerObjects = answers.map((text, index) => ({
-        text: text,
-        isCorrect: index === correctIndex
-    }));
+function renderSingleChoice(question, savedAnswer) {
+    question.answers.forEach((text, index) => {
+        const answer = document.createElement('button');
+        answer.type = 'button';
+        answer.className = 'answer-option';
+        answer.innerHTML = `
+            <span class="answer-letter" aria-hidden="true">${String.fromCharCode(65 + index)}</span>
+            <span class="answer-content">${convertMarkdownToHtml(text)}</span>
+        `;
+        answer.dataset.index = index;
+        const selected = savedAnswer?.selectedIndex === index;
+        answer.setAttribute('aria-pressed', String(selected));
 
-    // Fisher-Yates shuffle
-    for (let i = answerObjects.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [answerObjects[i], answerObjects[j]] = [answerObjects[j], answerObjects[i]];
-    }
+        if (savedAnswer) {
+            answer.setAttribute('aria-disabled', 'true');
+            answer.classList.add('disabled');
+            answer.classList.toggle('selected', selected);
+            if (index === question.correctIndex) answer.classList.add('correct');
+            else if (selected) answer.classList.add('incorrect');
+        } else {
+            answer.addEventListener('click', () => selectAnswer(index));
+        }
 
-    return answerObjects;
+        elements.answersContainer.append(answer);
+    });
 }
 
 function selectAnswer(index) {
@@ -845,62 +840,44 @@ function selectAnswer(index) {
 }
 
 function handleConfirm() {
-    const selectedAnswer = elements.answersContainer.querySelector('.answer-option.selected');
-    if (!selectedAnswer) return;
+    if (userAnswers[currentQuestionIndex] !== null || elements.confirmButton.disabled) return;
 
-    // Don't allow confirm if already answered
-    if (userAnswers[currentQuestionIndex] !== null) return;
+    const question = shuffledQuestions[currentQuestionIndex];
+    if (QuestionTypes.hasStructuredAnswer(question)) {
+        const values = [...structuredDrafts[currentQuestionIndex]];
+        userAnswers[currentQuestionIndex] = { values, score: QuestionTypes.score(question, values) };
+    } else {
+        const selectedAnswer = elements.answersContainer.querySelector('.answer-option.selected');
+        if (!selectedAnswer) return;
+        const selectedIndex = Number(selectedAnswer.dataset.index);
+        userAnswers[currentQuestionIndex] = {
+            selectedIndex,
+            score: Number(selectedIndex === question.correctIndex)
+        };
+    }
 
-    const selectedIndex = parseInt(selectedAnswer.dataset.index);
-    const isCorrect = selectedAnswer.dataset.isCorrect === 'true';
-
-    // Store user answer
-    userAnswers[currentQuestionIndex] = {
-        selectedIndex: selectedIndex,
-        isCorrect: isCorrect
-    };
-
-    updateScoreDisplay();
-
-    // Show feedback
-    showFeedback(isCorrect);
-
-    // Highlight correct/incorrect answers
-    const allAnswers = elements.answersContainer.querySelectorAll('.answer-option');
-    allAnswers.forEach(answer => {
-        answer.classList.add('disabled');
-        answer.setAttribute('aria-disabled', 'true');
-        const answerIndex = parseInt(answer.dataset.index);
-        if (answer.dataset.isCorrect === 'true') {
-            answer.classList.add('correct');
-        } else if (answerIndex === selectedIndex) {
-            answer.classList.add('incorrect');
-        }
-    });
-
-    // Hide confirm button
-    elements.confirmButton.style.display = 'none';
-
-    // Update navigation
-    updateNavigationButtons();
-
-    // Update quiz navigation grid
-    updateQuizNavGrid();
+    loadQuestion();
     const nextAction = [elements.nextQuestionButton, elements.finishButton, elements.prevButton]
         .find(button => button.style.display !== 'none');
     nextAction?.focus();
 }
 
-function showFeedback(isCorrect) {
+function showFeedback(answer) {
+    const grade = answerGrade(answer);
     elements.feedback.style.display = 'flex';
-    elements.feedback.className = 'feedback ' + (isCorrect ? 'correct' : 'incorrect');
+    elements.feedback.className = `feedback ${grade}`;
 
-    if (isCorrect) {
+    if (grade === 'correct') {
         elements.feedbackIcon.textContent = '✓';
         elements.feedbackText.textContent = 'Risposta corretta.';
+    } else if (grade === 'partial') {
+        elements.feedbackIcon.textContent = '◐';
+        elements.feedbackText.textContent = `Risposta parzialmente corretta. Punteggio ${quizScoreFormatter.format(answer.score)}/1.`;
     } else {
         elements.feedbackIcon.textContent = '✗';
-        elements.feedbackText.textContent = 'Risposta errata. La risposta corretta è evidenziata.';
+        elements.feedbackText.textContent = answer.values
+            ? 'Risposta errata. Le risposte corrette sono evidenziate.'
+            : 'Risposta errata. La risposta corretta è evidenziata.';
     }
 }
 
@@ -953,10 +930,10 @@ function finishQuiz() {
 
 function showResults() {
     const totalQuestions = shuffledQuestions.length;
-    const score = userAnswers.filter(a => a && a.isCorrect).length;
+    const score = totalQuizScore();
     const percentage = Math.round((score / totalQuestions) * 100);
 
-    elements.finalScore.textContent = `${score}/${totalQuestions}`;
+    elements.finalScore.textContent = `${quizScoreFormatter.format(score)}/${totalQuestions}`;
     elements.scorePercentage.textContent = `${percentage}%`;
 
     elements.resultsMessage.textContent = `${currentCourse} · ${currentDeck.name}`;
@@ -975,70 +952,73 @@ function generateReview() {
         return;
     }
 
-    reviewContainer.innerHTML = '';
+    window.MathJax?.typesetClear?.([reviewContainer]);
+    reviewContainer.replaceChildren();
 
     shuffledQuestions.forEach((question, index) => {
         const userAnswer = userAnswers[index];
-        const isCorrect = userAnswer && userAnswer.isCorrect;
+        const grade = answerGrade(userAnswer);
+        const structured = QuestionTypes.hasStructuredAnswer(question);
 
         const reviewCard = document.createElement('div');
-        reviewCard.className = `review-card ${isCorrect ? 'correct' : 'incorrect'}`;
+        reviewCard.className = `review-card ${grade}`;
 
         // Question header
         const questionHeader = document.createElement('div');
         questionHeader.className = 'review-question-header';
         questionHeader.innerHTML = `
             <span class="review-number">Domanda ${index + 1}</span>
-            <span class="review-status">${isCorrect ? '✓ Corretta' : '✗ Sbagliata'}</span>
+            <span class="review-status">${quizGradeLabels[grade]}${grade === 'partial' ? ` · ${quizScoreFormatter.format(userAnswer.score)}/1` : ''}</span>
         `;
         reviewCard.appendChild(questionHeader);
 
         // Question text
         const questionText = document.createElement('div');
         questionText.className = 'review-question-text';
-        questionText.innerHTML = convertMarkdownToHtml(question.question);
+        questionText.innerHTML = convertMarkdownToHtml(question.question, structured);
         reviewCard.appendChild(questionText);
 
         // Answers
         const answersContainer = document.createElement('div');
         answersContainer.className = 'review-answers';
 
-        question.answers.forEach((answer, answerIndex) => {
-            const isUserAnswer = userAnswer && userAnswer.selectedIndex === answerIndex;
-            const isCorrectAnswer = answerIndex === question.correctIndex;
+        if (structured) {
+            QuestionTypes.renderReview(answersContainer, question, userAnswer.values);
+        } else {
+            question.answers.forEach((answer, answerIndex) => {
+                const isUserAnswer = userAnswer && userAnswer.selectedIndex === answerIndex;
+                const isCorrectAnswer = answerIndex === question.correctIndex;
 
-            const answerDiv = document.createElement('div');
-            answerDiv.className = 'review-answer';
+                const answerDiv = document.createElement('div');
+                answerDiv.className = 'review-answer';
 
-            if (isCorrectAnswer) {
-                answerDiv.classList.add('correct-answer');
-            }
-            if (isUserAnswer && !isCorrectAnswer) {
-                answerDiv.classList.add('wrong-answer');
-            }
-            if (isUserAnswer) {
-                answerDiv.classList.add('user-answer');
-            }
+                if (isCorrectAnswer) {
+                    answerDiv.classList.add('correct-answer');
+                }
+                if (isUserAnswer && !isCorrectAnswer) {
+                    answerDiv.classList.add('wrong-answer');
+                }
+                if (isUserAnswer) {
+                    answerDiv.classList.add('user-answer');
+                }
 
-            let prefix = '';
-            if (isCorrectAnswer) {
-                prefix = '✓ ';
-            } else if (isUserAnswer) {
-                prefix = '✗ ';
-            }
+                let prefix = '';
+                if (isCorrectAnswer) {
+                    prefix = '✓ ';
+                } else if (isUserAnswer) {
+                    prefix = '✗ ';
+                }
 
-            answerDiv.innerHTML = prefix + convertMarkdownToHtml(answer);
-            answersContainer.appendChild(answerDiv);
-        });
+                answerDiv.innerHTML = prefix + convertMarkdownToHtml(answer);
+                answersContainer.appendChild(answerDiv);
+            });
+        }
 
         reviewCard.appendChild(answersContainer);
         reviewContainer.appendChild(reviewCard);
     });
 
-    // Trigger MathJax rendering
-    if (window.MathJax) {
-        MathJax.typesetPromise([reviewContainer]);
-    }
+    window.MathJax?.typesetPromise?.([reviewContainer]);
 }
 
 // ===== Import Modal Functions =====

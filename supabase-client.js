@@ -13,26 +13,29 @@ const SupabaseService = {
      */
     async fetchFullStudyData() {
         try {
-            // Query annidata per prendere tutto in una volta
-            const { data: coursesData, error } = await supabaseClient
-                .from('courses')
-                .select(`
+            const selectStudyData = (includeQuestionData) => supabaseClient.from('courses').select(`
+                id,
+                name,
+                decks (
                     id,
                     name,
-                    decks (
-                        id,
-                        name,
-                        is_imported,
-                        import_date,
-                        questions (
-                            question_text,
-                            answers (
-                                answer_text,
-                                is_correct
-                            )
+                    is_imported,
+                    import_date,
+                    questions (
+                        question_text,
+                        ${includeQuestionData ? 'question_data,' : ''}
+                        answers (
+                            answer_text,
+                            is_correct
                         )
                     )
-                `);
+                )
+            `);
+            let { data: coursesData, error } = await selectStudyData(true);
+            // I database precedenti alla migrazione continuano a servire i deck esistenti.
+            if (error?.code === '42703' && error.message.includes('question_data')) {
+                ({ data: coursesData, error } = await selectStudyData(false));
+            }
 
             if (error) throw error;
 
@@ -50,20 +53,23 @@ const SupabaseService = {
                             name: deck.name,
                             imported: deck.is_imported,
                             importDate: deck.import_date,
-                            questions: deck.questions.map(q => {
-                                // Trova l'indice della risposta corretta
-                                // Mescoliamo le risposte? No, il DB le restituisce in ordine di inserimento o casuale.
-                                // L'app si aspetta 'answers' come array di stringhe e 'correctIndex'.
+                            questions: deck.questions.flatMap(row => {
+                                if (row.question_data !== null && row.question_data !== undefined) {
+                                    const question = { ...row.question_data, question: row.question_text };
+                                    const validationError = QuestionTypes.validate(question);
+                                    if (validationError) {
+                                        console.warn('Domanda strutturata ignorata:', validationError);
+                                        return [];
+                                    }
+                                    return [question];
+                                }
 
-                                // Mappiamo le risposte
-                                const answersText = q.answers.map(a => a.answer_text);
-                                const correctIndex = q.answers.findIndex(a => a.is_correct);
-
-                                return {
-                                    question: q.question_text,
-                                    answers: answersText,
-                                    correctIndex: correctIndex >= 0 ? correctIndex : 0 // Fallback
-                                };
+                                const correctIndex = row.answers.findIndex(answer => answer.is_correct);
+                                return [{
+                                    question: row.question_text,
+                                    answers: row.answers.map(answer => answer.answer_text),
+                                    correctIndex: Math.max(0, correctIndex)
+                                }];
                             })
                         };
                     })
@@ -216,21 +222,33 @@ const SupabaseService = {
      * Helper per inserire domande e risposte
      */
     async insertQuestions(deckId, questions) {
-        const questionRows = questions.map(question => ({
-            id: crypto.randomUUID(),
-            deck_id: deckId,
-            question_text: question.question
-        }));
-        const answerRows = questions.flatMap((question, questionIndex) =>
-            question.answers.map((answer, answerIndex) => ({
-                question_id: questionRows[questionIndex].id,
-                answer_text: answer,
-                is_correct: answerIndex === question.correctIndex
-            }))
-        );
+        const hasStructuredQuestions = questions.some(question => QuestionTypes.hasStructuredAnswer(question));
+        const answerRows = [];
+        const questionRows = questions.map(question => {
+            const row = { id: crypto.randomUUID(), deck_id: deckId, question_text: question.question };
+            if (QuestionTypes.hasStructuredAnswer(question)) {
+                const { question: _text, ...questionData } = question;
+                row.question_data = questionData;
+            } else {
+                if (hasStructuredQuestions) row.question_data = null;
+                question.answers.forEach((answer, answerIndex) => {
+                    answerRows.push({
+                        question_id: row.id,
+                        answer_text: answer,
+                        is_correct: answerIndex === question.correctIndex
+                    });
+                });
+            }
+            return row;
+        });
 
         const { error: questionError } = await supabaseClient.from('questions').insert(questionRows);
+        if (hasStructuredQuestions && ['PGRST204', '42703'].includes(questionError?.code)
+            && questionError.message.includes('question_data')) {
+            throw new Error('Aggiorna Supabase con add_question_types.sql per importare i nuovi tipi di domanda.');
+        }
         if (questionError) throw questionError;
+        if (answerRows.length === 0) return;
 
         const { error: answerError } = await supabaseClient.from('answers').insert(answerRows);
         if (!answerError) return;

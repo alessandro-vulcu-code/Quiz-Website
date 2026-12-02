@@ -88,33 +88,7 @@ startBtn.addEventListener('click', async () => {
 
                 log(`    Caricamento ${questions.length} domande...`);
 
-                for (const q of questions) {
-                    // 3. Inserisci domanda
-                    const { data: questionData, error: qError } = await supabaseClient
-                        .from('questions')
-                        .insert([{
-                            deck_id: deckId,
-                            question_text: q.question
-                        }])
-                        .select()
-                        .single();
-
-                    if (qError) throw qError;
-                    const questionId = questionData.id;
-
-                    // 4. Inserisci risposte
-                    const answersToInsert = q.answers.map((ansText, index) => ({
-                        question_id: questionId,
-                        answer_text: ansText,
-                        is_correct: index === q.correctIndex
-                    }));
-
-                    const { error: ansError } = await supabaseClient
-                        .from('answers')
-                        .insert(answersToInsert);
-
-                    if (ansError) throw ansError;
-                }
+                if (questions.length) await SupabaseService.insertQuestions(deckId, questions);
                 log(`    -> Completato deck: ${deck.name}`, 'success');
             }
         }
