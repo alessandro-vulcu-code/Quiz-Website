@@ -17,6 +17,7 @@ let fileImportInProgress = false;
 let studyChangeInProgress = false;
 let renameTarget = null;
 let deleteStudyTarget = null;
+let questionChangeTarget = null;
 
 // Stopwatch state
 let stopwatchInterval = null;
@@ -230,6 +231,7 @@ function setupEventListeners() {
     document.getElementById('closeAddQuestionsModal').addEventListener('click', closeAddQuestionsModal);
     document.getElementById('cancelManualAdd').addEventListener('click', closeAddQuestionsModal);
     document.getElementById('cancelImportAdd').addEventListener('click', closeAddQuestionsModal);
+    document.querySelector('#changeQuestionDialog form').addEventListener('submit', handleQuestionChange);
     document.getElementById('manualQuestionForm').addEventListener('submit', handleManualQuestionSubmit);
     document.getElementById('importQuestionsForm').addEventListener('submit', handleImportQuestionsSubmit);
 
@@ -375,6 +377,15 @@ function renderDecks() {
 
         const actions = document.createElement('div');
         actions.className = 'deck-actions';
+        const manageButton = document.createElement('button');
+        manageButton.type = 'button';
+        manageButton.className = 'rename-btn';
+        manageButton.textContent = 'Domande';
+        manageButton.setAttribute('aria-label', `Gestisci domande del deck ${deck.name}`);
+        manageButton.setAttribute('aria-haspopup', 'dialog');
+        manageButton.addEventListener('click', () => openManageQuestions(deck));
+        actions.append(manageButton);
+
         const renameButton = document.createElement('button');
         renameButton.className = 'rename-btn';
         renameButton.type = 'button';
@@ -1466,6 +1477,172 @@ function showAddStatus(message, type, tab) {
     statusDiv.textContent = message;
     statusDiv.className = `import-status ${type}`;
     statusDiv.style.display = 'block';
+}
+
+// ===== Question Management =====
+function openManageQuestions(deck) {
+    if (studyChangeInProgress || fileImportInProgress) return;
+    document.getElementById('manageQuestionsTitle').textContent = `Domande · ${deck.name}`;
+    renderManagedQuestions(deck);
+    document.getElementById('manageQuestionsDialog').showModal();
+}
+
+function renderManagedQuestions(deck, message = '') {
+    const status = document.getElementById('managedQuestionsStatus');
+    status.textContent = deck.questions.length ? message : `${message} Il deck è vuoto.`.trim();
+    const list = document.getElementById('managedQuestionsList');
+    list.replaceChildren();
+    deck.questions.forEach((question, index) => {
+        const item = document.createElement('li');
+        const text = document.createElement('p');
+        text.textContent = question.question;
+        const actions = document.createElement('div');
+        actions.className = 'managed-question-actions';
+        for (const [label, remove, className] of [
+            ['Modifica', false, 'rename-btn'],
+            ['Elimina', true, 'delete-btn']
+        ]) {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = className;
+            button.textContent = label;
+            button.setAttribute('aria-label', `${label} domanda ${index + 1}`);
+            button.addEventListener('click', () => openQuestionChange(deck, index, remove));
+            actions.append(button);
+        }
+        item.append(text, actions);
+        list.append(item);
+    });
+}
+
+function openQuestionChange(deck, index, remove) {
+    if (studyChangeInProgress) return;
+    questionChangeTarget = { deck, index, remove, courseName: currentCourse };
+    const question = deck.questions[index];
+    const dialog = document.getElementById('changeQuestionDialog');
+    const fields = document.getElementById('changeQuestionFields');
+    const submit = dialog.querySelector('[type="submit"]');
+    document.getElementById('changeQuestionTitle').textContent = remove ? 'Elimina domanda' : 'Modifica domanda';
+    submit.textContent = remove ? 'Elimina domanda' : 'Salva modifiche';
+    submit.className = `btn ${remove ? 'btn-danger' : 'btn-primary'}`;
+    dialog.querySelector('[role="alert"]').hidden = true;
+    fields.replaceChildren();
+    if (remove) {
+        const prompt = document.createElement('p');
+        prompt.textContent = `Eliminare la domanda «${question.question}»? L’operazione è irreversibile.`;
+        fields.append(prompt);
+    } else {
+        renderQuestionFields(fields, question);
+    }
+    dialog.showModal();
+}
+
+function renderQuestionFields(container, question) {
+    function addField(labelText, control, name) {
+        const group = document.createElement('div');
+        group.className = 'form-group';
+        const label = document.createElement('label');
+        label.textContent = labelText;
+        control.name = control.id = `edit-${name}`;
+        label.htmlFor = control.id;
+        control.required = true;
+        group.append(label, control);
+        container.append(group);
+        return group;
+    }
+
+    const prompt = document.createElement('textarea');
+    prompt.rows = 3;
+    prompt.value = question.question;
+    QuestionTypes.appendImage(addField('Testo della domanda', prompt, 'question'), question.image);
+
+    const options = question.options ?? question.answers;
+    const structured = QuestionTypes.hasStructuredAnswer(question);
+    const multiple = question.type === 'multiple';
+    const optionFields = options.map((text, index) => {
+        const input = document.createElement('input');
+        input.value = text;
+        const group = addField(`Opzione ${index + 1}`, input, `option-${index}`);
+        QuestionTypes.appendImage(group, question.optionImages?.[index]);
+        if (!structured || multiple) {
+            const label = document.createElement('label');
+            label.className = 'managed-answer-correct';
+            const check = document.createElement('input');
+            check.type = multiple ? 'checkbox' : 'radio';
+            check.name = 'edit-correct';
+            check.value = index;
+            check.checked = multiple ? question.correctIndices.includes(index) : question.correctIndex === index;
+            label.append(check, ' Corretta');
+            group.append(label);
+        }
+        return input;
+    });
+
+    if (structured && !multiple) {
+        QuestionTypes.getSlots(question).forEach(({ label, correctIndex }, index) => {
+            if (question.type !== 'ordering') {
+                const input = document.createElement('input');
+                input.value = label;
+                addField(`Etichetta della cella ${index + 1}`, input, `slot-${index}`);
+            }
+            const select = document.createElement('select');
+            optionFields.forEach((input, optionIndex) => {
+                const option = new Option(`${optionIndex + 1}. ${input.value}`, optionIndex);
+                input.addEventListener('input', () => { option.text = `${optionIndex + 1}. ${input.value}`; });
+                select.add(option);
+            });
+            select.value = correctIndex;
+            addField(`Soluzione · ${question.type === 'ordering' ? label : `Cella ${index + 1}`}`, select, `slot-answer-${index}`);
+        });
+    }
+}
+
+function readQuestionChanges(form, question) {
+    const data = new FormData(form);
+    const replacement = { ...question, question: data.get('edit-question').trim() };
+    const structured = QuestionTypes.hasStructuredAnswer(question);
+    const options = question.options ?? question.answers;
+    replacement[structured ? 'options' : 'answers'] = options.map((_, index) => data.get(`edit-option-${index}`).trim());
+
+    if (!structured) {
+        replacement.correctIndex = Number(data.get('edit-correct'));
+    } else if (question.type === 'multiple') {
+        replacement.correctIndices = data.getAll('edit-correct').map(Number);
+    } else if (question.type === 'ordering') {
+        replacement.correctOrder = options.map((_, index) => Number(data.get(`edit-slot-answer-${index}`)));
+    } else {
+        replacement.slots = question.slots.map((slot, index) => ({
+            ...slot,
+            label: data.get(`edit-slot-${index}`).trim(),
+            correctIndex: Number(data.get(`edit-slot-answer-${index}`))
+        }));
+    }
+    return replacement;
+}
+
+async function handleQuestionChange(event) {
+    event.preventDefault();
+    if (studyChangeInProgress) return;
+    const form = event.currentTarget;
+    const dialog = form.closest('dialog');
+    const { courseName, deck, index, remove } = questionChangeTarget;
+    const replacement = remove ? null : readQuestionChanges(form, deck.questions[index]);
+    if (replacement) {
+        const validation = FileParser.validateQuestions([replacement]);
+        if (!validation.valid) {
+            showStudyChangeError(dialog, validation.error);
+            return;
+        }
+    }
+
+    await runStudyChange(dialog, remove ? 'Eliminazione in corso…' : 'Salvataggio in corso…', async () => {
+        await StorageManager.changeQuestion(courseName, deck, index, replacement);
+        deck.questions.splice(index, 1, ...(replacement ? [replacement] : []));
+        if (activeRoute.view === 'deck' && currentCourse === courseName) {
+            renderDecks();
+            renderManagedQuestions(deck, remove ? 'Domanda eliminata.' : 'Domanda aggiornata.');
+        }
+    });
 }
 
 // ===== Course and Deck Management =====

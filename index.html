@@ -189,6 +189,37 @@
         </dialog>
 
         <!-- Add Questions Modal -->
+        <dialog id="manageQuestionsDialog" class="modal question-management" aria-labelledby="manageQuestionsTitle">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h2 id="manageQuestionsTitle">Domande del deck</h2>
+                    <button class="modal-close" type="button" aria-label="Chiudi" data-close-dialog>&times;</button>
+                </div>
+                <div class="modal-body">
+                    <p id="managedQuestionsStatus" role="status"></p>
+                    <ol id="managedQuestionsList" class="managed-questions"></ol>
+                </div>
+            </div>
+        </dialog>
+
+        <dialog id="changeQuestionDialog" class="modal question-management" aria-labelledby="changeQuestionTitle">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h2 id="changeQuestionTitle"></h2>
+                    <button class="modal-close" type="button" aria-label="Chiudi" data-close-dialog>&times;</button>
+                </div>
+                <form class="modal-body">
+                    <div id="changeQuestionFields"></div>
+                    <p class="import-status error" role="alert" hidden></p>
+                    <p class="import-status progress" role="status" hidden></p>
+                    <div class="modal-actions">
+                        <button class="btn btn-secondary" type="button" data-close-dialog>Annulla</button>
+                        <button class="btn btn-primary" type="submit"></button>
+                    </div>
+                </form>
+            </div>
+        </dialog>
+
         <dialog id="addQuestionsModal" class="modal" aria-labelledby="addQuestionsModalTitle">
             <div class="modal-content">
                 <div class="modal-header">

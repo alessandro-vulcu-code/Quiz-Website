@@ -56,3 +56,11 @@ compaiono accanto ai nomi delle opzioni, sopra i menu.
 In **Aggiungi domande → Manuale** puoi indicare URL o percorso e descrizione
 per l'immagine della domanda. Domande e opzioni con immagini usano la colonna
 `question_data` della migrazione descritta sopra.
+
+## Gestione delle domande
+
+Il pulsante **Domande** accanto a ogni deck apre l'elenco. Da lì puoi modificare
+testo, opzioni e soluzioni oppure eliminare una domanda. Per i deck su Supabase,
+applica [`manage_study_questions.sql`](manage_study_questions.sql) al progetto
+di sviluppo dopo la migrazione dei tipi di domanda. Lo script abilita le
+modifiche alla raccolta condivisa anche per il ruolo anonimo usato dal sito.

@@ -7,6 +7,8 @@ const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBh
 // Inizializza il client Supabase
 const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
+const databaseQuestions = new WeakMap();
+
 const SupabaseService = {
     /**
      * Scarica tutti i dati dal database e li formatta come STUDY_DATA
@@ -22,6 +24,7 @@ const SupabaseService = {
                     is_imported,
                     import_date,
                     questions (
+                        id,
                         question_text,
                         ${includeQuestionData ? 'question_data,' : ''}
                         answers (
@@ -62,15 +65,18 @@ const SupabaseService = {
                                         console.warn('Domanda ignorata:', validationError);
                                         return [];
                                     }
+                                    databaseQuestions.set(question, { id: row.id, data: row.question_data });
                                     return [question];
                                 }
 
                                 const correctIndex = row.answers.findIndex(answer => answer.is_correct);
-                                return [{
+                                const question = {
                                     question: row.question_text,
                                     answers: row.answers.map(answer => answer.answer_text),
                                     correctIndex: Math.max(0, correctIndex)
-                                }];
+                                };
+                                databaseQuestions.set(question, { id: row.id, data: null });
+                                return [question];
                             })
                         };
                     })
@@ -84,6 +90,28 @@ const SupabaseService = {
             alert('Errore di connessione al database. Controlla la console per i dettagli.');
             return { courses: {} }; // Ritorna oggetto vuoto in caso di errore
         }
+    },
+
+    async changeQuestion(deck, question, replacement) {
+        const previous = databaseQuestions.get(question);
+        if (!previous) throw new Error('Ricarica il deck prima di modificare la domanda.');
+
+        const updatedData = replacement ? { ...replacement } : null;
+        if (updatedData) delete updatedData.question;
+        const { data: changed, error } = await supabaseClient.rpc('change_study_question', {
+            target_id: previous.id,
+            target_deck_id: deck.databaseId,
+            expected_text: question.question,
+            expected_data: previous.data,
+            new_text: replacement?.question ?? null,
+            new_data: updatedData
+        });
+        if (error?.code === 'PGRST202') {
+            throw new Error('Applica manage_study_questions.sql in Supabase per abilitare la gestione delle domande.');
+        }
+        if (error) throw error;
+        if (!changed) throw new Error('La domanda è cambiata. Ricarica la pagina e riprova.');
+        if (replacement) databaseQuestions.set(replacement, { id: previous.id, data: updatedData });
     },
 
     async changeStudyItem(operation, id, currentName, newName) {

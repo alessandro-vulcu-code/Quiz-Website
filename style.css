@@ -769,3 +769,39 @@ a.back-button { text-decoration: none; }
     font-size: .875rem;
     color: var(--muted);
 }
+
+.question-management {
+    width: min(44rem, calc(100% - 2rem));
+}
+
+.managed-questions {
+    margin: 0;
+    padding-inline-start: 1.5rem;
+}
+
+.managed-questions li {
+    padding-block: .75rem;
+    border-bottom: 1px solid var(--rule);
+    overflow-wrap: anywhere;
+}
+
+.managed-question-actions {
+    display: flex;
+    gap: .5rem;
+}
+
+.managed-answer-correct {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    gap: .35rem;
+}
+
+.form-group .managed-answer-correct input {
+    width: auto;
+    min-height: 0;
+}
+
+#changeQuestionFields {
+    overflow-wrap: anywhere;
+}

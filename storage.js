@@ -122,6 +122,23 @@ const StorageManager = {
         this.changeLocalDeck(courseName, deck.name);
     },
 
+    async changeQuestion(courseName, deck, index, replacement = null) {
+        if (deck.databaseId) {
+            await SupabaseService.changeQuestion(deck, deck.questions[index], replacement);
+            return;
+        }
+
+        const imported = this.getImportedData();
+        const localDecks = Object.hasOwn(imported, courseName) ? imported[courseName].decks : [];
+        const matches = localDecks.filter(localDeck => localDeck.name === deck.name);
+        if (matches.length !== 1 || JSON.stringify(matches[0].questions) !== JSON.stringify(deck.questions)) {
+            throw new Error('Il deck è cambiato. Ricarica la pagina e riprova.');
+        }
+
+        matches[0].questions.splice(index, 1, ...(replacement ? [replacement] : []));
+        this.setImportedData(imported);
+    },
+
     changeLocalDeck(courseName, deckName, newName = null) {
         const imported = this.getImportedData();
         const localDecks = Object.hasOwn(imported, courseName) ? imported[courseName].decks : [];
