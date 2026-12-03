@@ -182,7 +182,9 @@ const FileParser = {
             const question = {
                 question: item.question,
                 answers: answerTexts,
-                correctIndex: correctIndex
+                correctIndex: correctIndex,
+                ...(item.image !== undefined && { image: item.image }),
+                ...(item.optionImages !== undefined && { optionImages: item.optionImages })
             };
 
             if (question.question && question.answers.every(a => a)) {
@@ -226,6 +228,9 @@ const FileParser = {
             if (typeof q?.question !== 'string' || !q.question.trim()) {
                 return { valid: false, error: `Domanda ${i + 1}: testo domanda mancante o invalido` };
             }
+
+            const imageError = QuestionTypes.validateImages(q);
+            if (imageError) return { valid: false, error: `Domanda ${i + 1}: ${imageError}` };
 
             if (QuestionTypes.hasStructuredAnswer(q)) {
                 const error = QuestionTypes.validate(q);

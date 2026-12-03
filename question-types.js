@@ -4,6 +4,59 @@ const QuestionTypes = {
         return question.type !== undefined && question.type !== 'single';
     },
 
+    usesQuestionData(question) {
+        return this.hasStructuredAnswer(question) || question.image !== undefined || question.optionImages !== undefined;
+    },
+
+    isQuizImage(image) {
+        if (typeof image?.src !== 'string' || !image.src.trim() || typeof image.alt !== 'string') return false;
+        const src = image.src.trim();
+        if (/^data:/i.test(src)) {
+            return /^data:image\/(?:png|jpeg|gif|webp|avif);base64,[A-Za-z0-9+/]+=*$/i.test(src);
+        }
+
+        try {
+            return ['http:', 'https:'].includes(new URL(src, 'https://example.invalid/').protocol);
+        } catch {
+            return false;
+        }
+    },
+
+    validateImages(question) {
+        if (question.image !== undefined && !this.isQuizImage(question.image)) {
+            return 'Immagine della domanda non valida: indica un percorso o URL e un testo alternativo';
+        }
+
+        const images = question.optionImages;
+        if (images !== undefined) {
+            const options = this.hasStructuredAnswer(question) ? question.options : question.answers;
+            if (!Array.isArray(images) || images.length !== options?.length
+                || images.some(image => image !== null && !this.isQuizImage(image))) {
+                return 'optionImages deve contenere un’immagine valida o null per ogni opzione';
+            }
+        }
+        return null;
+    },
+
+    appendImage(container, image) {
+        if (!image || !this.isQuizImage(image)) return;
+        const img = document.createElement('img');
+        img.className = 'quiz-image';
+        img.alt = image.alt;
+        img.loading = 'lazy';
+        img.decoding = 'async';
+        img.referrerPolicy = 'no-referrer';
+        img.draggable = false;
+        img.addEventListener('error', () => {
+            const message = document.createElement('span');
+            message.className = 'quiz-image-error';
+            message.textContent = image.alt ? `Immagine non disponibile: ${image.alt}` : 'Immagine non disponibile';
+            img.replaceWith(message);
+        }, { once: true });
+        img.src = image.src.trim();
+        container.append(img);
+    },
+
     validate(question) {
         const { type, options, correctIndices, slots, reuseOptions, correctOrder } = question;
         if (!['multiple', 'dropdown', 'drag-drop', 'ordering'].includes(type)) {
@@ -94,6 +147,7 @@ const QuestionTypes = {
             const content = document.createElement('span');
             content.className = 'answer-content';
             content.textContent = text;
+            this.appendImage(content, question.optionImages?.[index]);
             checkbox.addEventListener('change', () => {
                 if (checkbox.checked) values.push(index);
                 else values.splice(values.indexOf(index), 1);
@@ -111,6 +165,23 @@ const QuestionTypes = {
         const legend = document.createElement('legend');
         legend.textContent = 'Scegli un’opzione per ogni riga.';
         group.append(legend);
+
+        if (question.optionImages?.some(Boolean)) {
+            const gallery = document.createElement('div');
+            gallery.className = 'quiz-option-bank quiz-image-gallery';
+            gallery.setAttribute('role', 'group');
+            gallery.setAttribute('aria-label', 'Immagini delle opzioni');
+            question.optionImages.forEach((image, index) => {
+                if (!image) return;
+                const figure = document.createElement('figure');
+                const caption = document.createElement('figcaption');
+                caption.textContent = question.options[index];
+                this.appendImage(figure, image);
+                figure.append(caption);
+                gallery.append(figure);
+            });
+            group.append(gallery);
+        }
 
         this.getSlots(question).forEach((slot, index) => {
             const row = document.createElement('label');
@@ -160,6 +231,7 @@ const QuestionTypes = {
             button.className = 'quiz-chip';
             button.draggable = true;
             button.textContent = question.options[index];
+            this.appendImage(button, question.optionImages?.[index]);
             button.addEventListener('click', () => pick(picked === index ? null : index));
             button.addEventListener('dragstart', event => {
                 dragging = index;
@@ -205,18 +277,19 @@ const QuestionTypes = {
             return { row, target };
         });
 
-        function updateTargets() {
+        const updateTargets = () => {
             rows.forEach(({ target }, index) => {
                 const value = values[index];
                 const text = value === null ? 'Posizione vuota' : question.options[value];
                 if (target.dataset.value !== String(value)) {
                     if (target.isConnected) window.MathJax?.typesetClear?.([target]);
                     target.textContent = text;
+                    this.appendImage(target, question.optionImages?.[value]);
                     target.dataset.value = String(value);
                     if (target.isConnected) window.MathJax?.typesetPromise?.([target]);
                 }
             });
-        }
+        };
 
         function place(position, index) {
             if (index !== null && !question.reuseOptions) {
@@ -234,10 +307,11 @@ const QuestionTypes = {
     },
 
     renderReview(container, question, values) {
-        const addRow = (text, state) => {
+        const addRow = (text, state, optionIndex) => {
             const row = document.createElement('div');
             row.className = `review-answer ${state}`;
             row.textContent = text;
+            this.appendImage(row, question.optionImages?.[optionIndex]);
             container.append(row);
         };
 
@@ -248,15 +322,15 @@ const QuestionTypes = {
                 const label = correct
                     ? (selected ? 'Corretta e selezionata: ' : 'Corretta da selezionare: ')
                     : (selected ? 'Selezionata per errore: ' : '');
-                addRow(label + option, correct ? 'correct-answer' : selected ? 'wrong-answer' : '');
+                addRow(label + option, correct ? 'correct-answer' : selected ? 'wrong-answer' : '', index);
             });
         } else {
             this.getSlots(question).forEach(({ label, correctIndex }, index) => {
                 const value = values[index];
                 if (value !== correctIndex) {
-                    addRow(`${label} · La tua risposta: ${question.options[value] ?? 'Nessuna'}`, 'wrong-answer');
+                    addRow(`${label} · La tua risposta: ${question.options[value] ?? 'Nessuna'}`, 'wrong-answer', value);
                 }
-                addRow(`${label} · Risposta corretta: ${question.options[correctIndex]}`, 'correct-answer');
+                addRow(`${label} · Risposta corretta: ${question.options[correctIndex]}`, 'correct-answer', correctIndex);
             });
         }
     }

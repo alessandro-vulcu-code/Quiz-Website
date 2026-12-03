@@ -741,3 +741,31 @@ a.back-button { text-decoration: none; }
 @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { transition: none !important; }
 }
+
+.quiz-image {
+    display: block;
+    max-width: 100%;
+    max-height: 28rem;
+    height: auto;
+    margin-block: .5rem;
+    object-fit: contain;
+}
+
+.quiz-chip .quiz-image,
+.quiz-drop-target .quiz-image,
+.quiz-image-gallery .quiz-image {
+    max-height: 8rem;
+}
+
+.quiz-image-gallery figure {
+    min-width: 0;
+    max-width: 12rem;
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+.quiz-image-error {
+    display: block;
+    font-size: .875rem;
+    color: var(--muted);
+}

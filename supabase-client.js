@@ -56,9 +56,10 @@ const SupabaseService = {
                             questions: deck.questions.flatMap(row => {
                                 if (row.question_data !== null && row.question_data !== undefined) {
                                     const question = { ...row.question_data, question: row.question_text };
-                                    const validationError = QuestionTypes.validate(question);
+                                    const validationError = QuestionTypes.validateImages(question)
+                                        || (QuestionTypes.hasStructuredAnswer(question) && QuestionTypes.validate(question));
                                     if (validationError) {
-                                        console.warn('Domanda strutturata ignorata:', validationError);
+                                        console.warn('Domanda ignorata:', validationError);
                                         return [];
                                     }
                                     return [question];
@@ -222,15 +223,15 @@ const SupabaseService = {
      * Helper per inserire domande e risposte
      */
     async insertQuestions(deckId, questions) {
-        const hasStructuredQuestions = questions.some(question => QuestionTypes.hasStructuredAnswer(question));
+        const hasQuestionData = questions.some(question => QuestionTypes.usesQuestionData(question));
         const answerRows = [];
         const questionRows = questions.map(question => {
             const row = { id: crypto.randomUUID(), deck_id: deckId, question_text: question.question };
-            if (QuestionTypes.hasStructuredAnswer(question)) {
+            if (QuestionTypes.usesQuestionData(question)) {
                 const { question: _text, ...questionData } = question;
                 row.question_data = questionData;
             } else {
-                if (hasStructuredQuestions) row.question_data = null;
+                if (hasQuestionData) row.question_data = null;
                 question.answers.forEach((answer, answerIndex) => {
                     answerRows.push({
                         question_id: row.id,
@@ -243,9 +244,9 @@ const SupabaseService = {
         });
 
         const { error: questionError } = await supabaseClient.from('questions').insert(questionRows);
-        if (hasStructuredQuestions && ['PGRST204', '42703'].includes(questionError?.code)
+        if (hasQuestionData && ['PGRST204', '42703'].includes(questionError?.code)
             && questionError.message.includes('question_data')) {
-            throw new Error('Aggiorna Supabase con add_question_types.sql per importare i nuovi tipi di domanda.');
+            throw new Error('Aggiorna Supabase con add_question_types.sql per salvare domande con immagini o risposte strutturate.');
         }
         if (questionError) throw questionError;
         if (answerRows.length === 0) return;

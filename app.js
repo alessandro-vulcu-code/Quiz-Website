@@ -786,6 +786,7 @@ function loadQuestion() {
 
     window.MathJax?.typesetClear?.([elements.questionText, elements.answersContainer]);
     elements.questionText.innerHTML = convertMarkdownToHtml(question.question, structured);
+    QuestionTypes.appendImage(elements.questionText, question.image);
     elements.answersContainer.replaceChildren();
     if (structured) {
         if (savedAnswer) {
@@ -815,6 +816,7 @@ function renderSingleChoice(question, savedAnswer) {
             <span class="answer-letter" aria-hidden="true">${String.fromCharCode(65 + index)}</span>
             <span class="answer-content">${convertMarkdownToHtml(text)}</span>
         `;
+        QuestionTypes.appendImage(answer.querySelector('.answer-content'), question.optionImages?.[index]);
         answer.dataset.index = index;
         const selected = (savedAnswer?.selectedIndex ?? answerDrafts[currentQuestionIndex]) === index;
         answer.classList.toggle('selected', selected);
@@ -984,6 +986,7 @@ function generateReview() {
         const questionText = document.createElement('div');
         questionText.className = 'review-question-text';
         questionText.innerHTML = convertMarkdownToHtml(question.question, structured);
+        QuestionTypes.appendImage(questionText, question.image);
         reviewCard.appendChild(questionText);
 
         // Answers
@@ -1018,6 +1021,7 @@ function generateReview() {
                 }
 
                 answerDiv.innerHTML = prefix + convertMarkdownToHtml(answer);
+                QuestionTypes.appendImage(answerDiv, question.optionImages?.[answerIndex]);
                 answersContainer.appendChild(answerDiv);
             });
         }
@@ -1370,6 +1374,17 @@ async function handleManualQuestionSubmit(event) {
         answers: answers,
         correctIndex: correctIndex
     };
+
+    const imageSrc = document.getElementById('manualQuestionImage').value.trim();
+    const imageAlt = document.getElementById('manualQuestionImageAlt').value.trim();
+    if (imageSrc) {
+        newQuestion.image = { src: imageSrc, alt: imageAlt };
+        const imageError = QuestionTypes.validateImages(newQuestion);
+        if (imageError) {
+            showAddStatus(imageError, 'error', 'manual');
+            return;
+        }
+    }
 
     try {
         // Add to storage

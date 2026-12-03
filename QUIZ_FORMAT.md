@@ -27,3 +27,32 @@ Per importare i nuovi tipi in un database Supabase esistente, applica
 [`add_question_types.sql`](add_question_types.sql) nel progetto di sviluppo.
 Per un nuovo database, la colonna è già inclusa in
 [`supabase_schema.sql`](supabase_schema.sql).
+
+## Immagini
+
+Aggiungi il campo facoltativo `image` alla domanda. Per illustrare le opzioni,
+usa `optionImages` con un elemento per ogni voce di `answers` o `options`,
+nello stesso ordine. Usa `null` per le opzioni senza immagine.
+
+```json
+{
+    "question": "Quale simbolo rappresenta il collegamento mostrato?",
+    "answers": ["A", "B"],
+    "correctIndex": 0,
+    "image": { "src": "assets/quiz/collegamento.png", "alt": "Schema del collegamento" },
+    "optionImages": [
+        { "src": "assets/quiz/simbolo-a.png", "alt": "Due linee parallele" },
+        null
+    ]
+}
+```
+
+`src` accetta un URL HTTP(S), un percorso relativo al sito o un'immagine PNG,
+JPEG, GIF, WebP o AVIF incorporata come data URL Base64. Il percorso relativo
+punta a un file pubblicato con il sito. Il testo `alt` descrive l'immagine.
+Usa una stringa vuota per immagini decorative. Nelle tendine, le immagini
+compaiono accanto ai nomi delle opzioni, sopra i menu.
+
+In **Aggiungi domande → Manuale** puoi indicare URL o percorso e descrizione
+per l'immagine della domanda. Domande e opzioni con immagini usano la colonna
+`question_data` della migrazione descritta sopra.
